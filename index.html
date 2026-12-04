@@ -67,9 +67,14 @@ header p{margin:2px 0 0;color:var(--mute);font-size:15px}
 .done{display:grid;gap:8px;margin-top:14px}
 .done a{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:10px;border:1px solid var(--line);text-decoration:none;color:inherit;font-weight:600}
 .toast{color:var(--ok);font-weight:600;min-height:1.5em;margin:10px 0 0}
+.chip{display:flex;align-items:center;gap:10px;background:var(--redsoft);border:1px dashed var(--red);border-radius:12px;padding:6px 6px 6px 14px;margin-bottom:6px}
+.chip span{flex:1;font-size:15px;overflow-wrap:anywhere}
+.chip button{flex:none;width:44px;padding:0;background:transparent;border:0;font-size:18px}
+#replyBtn{margin-top:4px}
 .warn{color:var(--red);font-weight:600}
 </style>
 <section class="panel" id="p-send" role="tabpanel">
+  <div class="chip" id="replyChip" hidden><span>Replying to “<b id="replyTo"></b>”</span><button id="replyX" aria-label="Stop replying">✕</button></div>
   <label for="to">Who's it for? (their key)</label>
   <select id="to"></select>
   <p class="hint" id="nokey" hidden>No keys yet. <a href="#" id="gokeys">Add one in Keys</a> first.</p>
@@ -82,7 +87,7 @@ header p{margin:2px 0 0;color:var(--mute);font-size:15px}
     <input id="decoy" autocomplete="off">
     <button id="shuffle" title="Suggest another" aria-label="Suggest another decoy">↻</button>
   </div>
-  <p class="hint">Suggested for you. Tap ↻ for another, or type your own.</p>
+  <p class="hint" id="decoyHint">Write your real message and a matching decoy appears. Tap ↻ for another, or type over it with your own.</p>
 
   <div class="row" style="margin-top:18px"><button class="primary" id="go">Encode &amp; copy</button></div>
   <p class="toast" id="sendMsg" role="status"></p>
@@ -111,6 +116,7 @@ header p{margin:2px 0 0;color:var(--mute);font-size:15px}
   <div class="bubbles" id="readOut" hidden>
     <h3 id="readHead">Real message</h3>
     <div class="bub real" id="readMsg"></div>
+    <button class="primary" id="replyBtn">Reply secretly</button>
   </div>
   <p class="toast" id="readStatus" role="status"></p>
 </section>
@@ -149,7 +155,64 @@ header p{margin:2px 0 0;color:var(--mute);font-size:15px}
 const $=s=>document.querySelector(s);
 const Z=['‌','‍','⁢','⁣'],MARK='⁤';
 const te=new TextEncoder(),td=new TextDecoder();
-const DECOYS=["Have you bought steak for tea?","Can you grab milk on the way home?","Bins go out tonight, don't forget","Running about 10 mins late","Did you remember to put the washing on?","What time are you finishing today?","Fancy a takeaway tonight?","We're nearly out of bread","Can you pick up some bananas?","Shall I put the oven on?","Has the parcel come yet?","Don't forget it's PE tomorrow","Any chance you can do the school run?","Charge your phone, it was on 5%","Is the car low on diesel?","Weather looks rubbish this weekend","Do we need anything from Tesco?","Remember to move the washing to the dryer","What do you want for tea tomorrow?","The heating's been off all day","Did you lock the back door?","Can you ring your mum back?","Need loo roll","I'll be home about 6","Have you seen my charger?","Kettle's on when you're back","Can you defrost the chicken?","Dog needs walking later","Fancy a film tonight?","Did the dentist ring?","Picking up chips on the way, want any?","Shall we do roast on Sunday?","Put the bin bags out please","Have we got any batteries?","Traffic's bad, stuck at the lights","Can you check the post?","Don't forget your keys","Is there any cheese left?","Fill the dishwasher if you get a sec","Grab some onions if you're passing"];
+/* Decoy threads: each decoy has replies that fit it, grouped by the kind of real answer */
+const TH=[
+ {t:'yesno',q:"Have you bought steak for tea?",yes:["Yeah, got some earlier","Yep, it's in the fridge"],no:["Not yet, I'll grab some tomorrow","No, totally forgot. Will get some"],maybe:["Not sure, I'll check the freezer"]},
+ {t:'yesno',q:"Did you remember to put the washing on?",yes:["Yep, it's on now","Yeah, did it this morning"],no:["No, sorry! Will do it when I'm back","Not yet"],maybe:["Think so, I'll check"]},
+ {t:'yesno',q:"Has the parcel come yet?",yes:["Yeah, it's in the porch","Yep, came this afternoon"],no:["Not yet","No sign of it"],maybe:["Not sure, I'll look when I'm home"]},
+ {t:'yesno',q:"Did you lock the back door?",yes:["Yes, definitely","Yep, checked twice"],no:["Oops, no. Can you do it?","Don't think so"],maybe:["Pretty sure I did"]},
+ {t:'yesno',q:"Have you paid the window cleaner?",yes:["Yep, paid him Tuesday","Yeah, all sorted"],no:["Not yet, I'll do it tomorrow","No, I'll transfer it later"],maybe:["Can't remember, will check"]},
+ {t:'yesno',q:"Did you book the car in for its MOT?",yes:["Yeah, it's booked","Yep, all sorted"],no:["Not yet, keep forgetting","No, I'll ring them Monday"],maybe:["I think so, I'll double check"]},
+ {t:'yesno',q:"Have you defrosted the chicken?",yes:["Yep, it's out","Yeah, took it out this morning"],no:["No! Forgot","Not yet, doing it now"],maybe:["Think so"]},
+ {t:'yesno',q:"Did you get the dog food?",yes:["Yeah, big bag","Yep, it's in the boot"],no:["No, forgot, sorry","Not yet, will get some tomorrow"],maybe:["I think there's some left"]},
+ {t:'request',q:"Can you grab milk on the way home?",yes:["Yeah, no problem","Will do"],no:["Can't today, sorry","Might not have time"],maybe:["I'll try"]},
+ {t:'request',q:"Can you pick up some bananas?",yes:["Yep, will do","No problem"],no:["Can't today, sorry"],maybe:["If I get time"]},
+ {t:'request',q:"Can you put the bins out tonight?",yes:["Yep, will do","Yeah, I'll do it"],no:["Can you do it? I'm shattered"],maybe:["If I remember!"]},
+ {t:'request',q:"Can you ring your mum back?",yes:["Yeah, will do later","Will do"],no:["Can't tonight, tomorrow?"],maybe:["I'll try in a bit"]},
+ {t:'request',q:"Can you do the school run tomorrow?",yes:["Yeah, that's fine","Yep, I can do it"],no:["Can't tomorrow, sorry"],maybe:["Maybe, I'll let you know"]},
+ {t:'request',q:"Can you grab some onions if you're passing?",yes:["Yep, will do","No problem"],no:["Not passing today, sorry"],maybe:["I'll see"]},
+ {t:'time',q:"What time are you finishing today?",ok:["About 6 I think","Should be around half 5"],no:["Not sure yet, I'll let you know"],maybe:["Not sure yet, I'll let you know"]},
+ {t:'time',q:"What time's tea?",ok:["About 6","Half 6 ish"],no:["Not sure yet"],maybe:["Not sure yet"]},
+ {t:'time',q:"When are you home?",ok:["About 7","Shouldn't be long"],no:["Not sure yet, I'll text you"],maybe:["Not sure yet, I'll text you"]},
+ {t:'time',q:"When's bin day this week?",ok:["Thursday I think","Tomorrow"],no:["No idea, check the app"],maybe:["Thursday? Not sure"]},
+ {t:'where',q:"Where did you put my charger?",ok:["In the kitchen drawer","On the side by the kettle"],no:["Haven't seen it, sorry"],maybe:["Not sure, try the car?"]},
+ {t:'where',q:"Where are the spare car keys?",ok:["Hook by the door","In the drawer"],no:["No idea, sorry"],maybe:["Maybe in my coat?"]},
+ {t:'where',q:"Where's the Sellotape gone?",ok:["Top drawer in the kitchen","On the dining table"],no:["Haven't seen it"],maybe:["Try the kids' room?"]},
+ {t:'choice',q:"Chippy or Chinese tonight?",ok:["Chippy!","Chinese please"],no:["Neither, let's do pasta"],maybe:["Don't mind, you pick"]},
+ {t:'choice',q:"What do you want for tea tomorrow?",ok:["Pasta?","Spag bol"],no:["Not fussed, you pick"],maybe:["Not fussed, you pick"]},
+ {t:'choice',q:"Roast chicken or beef on Sunday?",ok:["Chicken","Beef please"],no:["Not fussed"],maybe:["Either's fine"]},
+ {t:'choice',q:"Which film shall we watch later?",ok:["Something funny","You pick"],no:["Too tired for a film"],maybe:["Let's see later"]},
+ {t:'news',q:"Running about 10 mins late",ok:["No worries","Okay, see you soon"]},
+ {t:'news',q:"Bins go out tonight, don't forget",ok:["Will do","Thanks, nearly forgot"]},
+ {t:'news',q:"We're nearly out of bread",ok:["I'll grab some","Okay, I'll add it to the list"]},
+ {t:'news',q:"The heating's been off all day",ok:["Oh no, I'll have a look","Ah, I'll check the boiler"]},
+ {t:'news',q:"Traffic's bad, stuck at the lights",ok:["No rush","Okay, drive safe"]},
+ {t:'news',q:"Dog needs walking later",ok:["I'll take him","Okay, I'll do it"]},
+ {t:'news',q:"Weather looks rubbish this weekend",ok:["Typical","Duvet day then"]}
+];
+const GEN={yesno:{yes:["Yeah, done","Yep, all sorted"],no:["Not yet","No, sorry"],maybe:["Not sure, I'll check"],ok:["Will do"]},
+ request:{yes:["Yeah, no problem","Will do"],no:["Can't today, sorry"],maybe:["I'll try"],ok:["Will do"]},
+ time:{ok:["About 6 I think","Shouldn't be long"],no:["Not sure yet, I'll let you know"],maybe:["Not sure yet, I'll let you know"]},
+ where:{ok:["Should be on the side","Try the kitchen drawer"],no:["No idea, sorry"],maybe:["Not sure, have a look in the car"]},
+ choice:{ok:["Not fussed, you pick","Whatever's easiest"],no:["Not fussed"],maybe:["Don't mind"]},
+ news:{ok:["No worries","Okay","Thanks"]}};
+const KL={yesno:'a yes/no question',request:'a favour',time:'a "when" question',where:'a "where" question',choice:'an "either/or" question',news:'a bit of news'};
+const AL={yes:'a yes',no:'a no',maybe:'a "not sure"',ok:'your answer'};
+function kindOf(s){const t=s.toLowerCase().trim();
+ if(/\b(what time|when|how long|what day)\b/.test(t))return 'time';
+ if(/\bwhere\b/.test(t))return 'where';
+ if(/^(what|which)\b/.test(t)||/\bor\b[^?]*\?$/.test(t))return 'choice';
+ if(/^(can|could|would|will) you\b|\bplease\b|^(don't forget|remember to|any chance)\b/.test(t))return 'request';
+ if(/^(did|have|has|had|is|are|was|were|do|does|any|you)\b/.test(t)||t.endsWith('?'))return 'yesno';
+ return 'news'}
+function answerOf(s){const t=s.toLowerCase().trim();
+ if(/^(no|nope|nah|not yet|not really)\b|\b(haven't|hasn't|didn't|can't|cannot|won't|couldn't|forgot)\b/.test(t))return 'no';
+ if(/\b(not sure|maybe|might|dunno|don't know|i think|probably)\b/.test(t))return 'maybe';
+ if(/^(yes|yeah|yep|yup|aye|done|sorted|got|of course|definitely|sure|ok|okay|will do|already)\b|\b(i have|i did|got it|bought)\b/.test(t))return 'yes';
+ return 'ok'}
+const norm=s=>visible(s).toLowerCase().replace(/[^a-z0-9 ]/g,'').replace(/\s+/g,' ').trim();
+function replyOptions(ctx,ak){const th=TH.find(x=>norm(x.q)===norm(ctx));const src=th||GEN[kindOf(ctx)];
+ return src[ak]||(ak==='ok'?src.yes:null)||src.ok||src.yes}
 const WORDS=["otter","maple","copper","biscuit","harbour","tango","pebble","lantern","walrus","velvet","comet","thistle","rocket","juniper","marble","falcon","saddle","puffin","crumpet","glacier","ember","quill","nutmeg","badger","cobalt","willow","kipper","sparrow","meadow","orbit","pickle","granite"];
 let keys=[];try{keys=JSON.parse(localStorage.getItem('cs-keys')||'[]')}catch(e){keys=[]}
 const saveKeys=()=>{try{localStorage.setItem('cs-keys',JSON.stringify(keys))}catch(e){}};
@@ -187,8 +250,22 @@ $('#addKey').addEventListener('click',()=>{const name=$('#kName').value.trim(),p
 
 /* send */
 let lastDecoy=-1;
-function suggest(){let i;do{i=rnd(DECOYS.length)}while(i===lastDecoy);lastDecoy=i;$('#decoy').value=DECOYS[i]}
-$('#shuffle').addEventListener('click',suggest);
+let manual=false,replyCtx=null;
+function options(){const real=$('#real').value.trim();
+ if(replyCtx){const ak=answerOf(real);return{list:replyOptions(replyCtx,ak),why:real?`Fits as ${AL[ak]} to “${replyCtx}”`:`Fits as a reply to “${replyCtx}”`}}
+ if(!real)return{list:TH.map(x=>x.q),why:'Write your real message and a matching decoy appears.'};
+ const k=kindOf(real);return{list:TH.filter(x=>x.t===k).map(x=>x.q),why:`Matched: your message is ${KL[k]}, so the decoy is too.`}}
+function suggest(force){const o=options(),cur=$('#decoy').value;
+ if(!force&&o.list.includes(cur)){$('#decoyHint').textContent=o.why+' Tap ↻ for another, or type your own.';return}
+ const pool=o.list.length>1?o.list.filter(x=>x!==cur):o.list;$('#decoy').value=pool[rnd(pool.length)];manual=false;
+ $('#decoyHint').textContent=o.why+' Tap ↻ for another, or type your own.'}
+$('#shuffle').addEventListener('click',()=>suggest(true));
+$('#decoy').addEventListener('input',()=>{manual=true;$('#decoyHint').textContent='Using your own words. Tap ↻ to go back to a suggestion.'});
+let rt;$('#real').addEventListener('input',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(!manual)suggest(false)},300)});
+function setReply(ctx){replyCtx=ctx;$('#replyChip').hidden=!ctx;$('#replyTo').textContent=ctx||'';manual=false;suggest(true)}
+$('#replyX').addEventListener('click',()=>setReply(null));
+let openedWith=0;
+$('#replyBtn').addEventListener('click',()=>{const ctx=visible($('#incoming').value).trim();$('#real').value='';$('#to').value=openedWith;$('#done').hidden=true;$('#bubbles').hidden=true;$('#sendMsg').textContent='';show('send');setReply(ctx);$('#real').focus()});
 let finalText='';
 async function copy(t){try{await navigator.clipboard.writeText(t);return true}catch(e){const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch(_){}a.remove();return ok}}
 $('#go').addEventListener('click',async()=>{
@@ -196,7 +273,7 @@ $('#go').addEventListener('click',async()=>{
   const real=$('#real').value.trim(),decoy=$('#decoy').value.trim();
   if(!keys.length){show('keys');return}
   if(!real){m.textContent='Type your real message first.';m.classList.add('warn');return}
-  if(!decoy){suggest()}
+  if(!decoy){suggest(true)}
   const k=keys[+$('#to').value||0];
   m.textContent='Encrypting…';
   const bytes=await seal(real,k.pw);
@@ -219,7 +296,7 @@ async function runDecode(){
   if(b==='broken'){st.textContent='Something was hidden here, but the app it came through damaged it. Try sending it another way.';st.classList.add('warn');return}
   if(!keys.length){st.textContent='There\'s a hidden message, but you have no keys yet. Add one in Keys.';st.classList.add('warn');return}
   st.textContent='Decoding…';
-  for(const k of keys){try{const msg=await unseal(b,k.pw);$('#readHead').textContent='Real message · opened with '+k.name+"'s key";$('#readMsg').textContent=msg;out.hidden=false;st.textContent='';return}catch(e){}}
+  for(const [ki,k] of keys.entries()){try{const msg=await unseal(b,k.pw);openedWith=ki;$('#readHead').textContent='Real message · opened with '+k.name+"'s key";$('#readMsg').textContent=msg;out.hidden=false;st.textContent='';return}catch(e){}}
   st.textContent='There\'s a hidden message, but none of your keys open it.';st.classList.add('warn');
 }
 $('#decode').addEventListener('click',runDecode);
@@ -242,7 +319,7 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;
 $('#installBtn').addEventListener('click',async()=>{if(!deferred)return;deferred.prompt();try{await deferred.userChoice}catch(e){}deferred=null;$('#installBox').hidden=true});
 if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 
-renderKeys();suggest();
+renderKeys();suggest(true);
 if($('#incoming').value)runDecode();
 }
 </script>
