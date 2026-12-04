@@ -96,6 +96,7 @@ header p{margin:2px 0 0;color:var(--mute);font-size:15px}
     <button class="primary" id="shareBtn" hidden>Share… (pick WhatsApp or Messages)</button>
     <a id="wa" href="#" target="_blank" rel="noopener">Open WhatsApp to send</a>
     <a id="sms" href="#">Open Messages to send</a>
+    <button id="saveDecoy" hidden></button>
     <button id="tryit">Test it: decode on this phone</button>
     <p class="hint">Messages app link not working? Just paste. It's already copied.</p>
   </div>
@@ -128,6 +129,11 @@ header p{margin:2px 0 0;color:var(--mute);font-size:15px}
 .key>div{flex:1}
 .key button{flex:none;min-height:40px;padding:0 12px;font-size:14px}
 .empty{color:var(--mute);padding:14px 0}
+.kx{display:flex;flex-wrap:wrap;gap:8px;padding:10px 0 14px;border-bottom:1px solid var(--line)}
+.kx select{flex:1 1 180px;width:auto;padding:8px 10px}
+.kx button{flex:none;min-height:40px;font-size:14px}
+.kx textarea{flex:1 1 100%}
+.key{border-bottom:0}
 .box{background:var(--card);border-radius:14px;padding:4px 16px 16px;margin-top:20px}
 </style>
 <section class="panel" id="p-keys" role="tabpanel" hidden>
@@ -135,6 +141,9 @@ header p{margin:2px 0 0;color:var(--mute);font-size:15px}
   <div class="box">
     <label for="kName">Person or group name</label>
     <input id="kName" placeholder="Kelly" autocomplete="off">
+    <label for="kPack">How do you know them?</label>
+    <select id="kPack"><option value="home">Partner / home</option><option value="mates">Mates</option><option value="work">Work</option><option value="family">Family</option></select>
+    <p class="hint">Sets the kind of decoys you get for them: home chat, football and pub, shifts and rotas, or family stuff.</p>
     <label for="kPw">Shared password</label>
     <div class="decoy"><input id="kPw" autocomplete="off" placeholder="Tap ↻ for a strong one"><button id="gen" aria-label="Make a strong password">↻</button></div>
     <div class="row" style="margin-top:14px"><button class="primary" id="addKey">Save key</button></div>
@@ -156,7 +165,7 @@ const $=s=>document.querySelector(s);
 const Z=['‌','‍','⁢','⁣'],MARK='⁤';
 const te=new TextEncoder(),td=new TextDecoder();
 /* Decoy threads: each decoy has replies that fit it, grouped by the kind of real answer */
-const TH=[
+const HOME=[
  {t:'yesno',q:"Have you bought steak for tea?",yes:["Yeah, got some earlier","Yep, it's in the fridge"],no:["Not yet, I'll grab some tomorrow","No, totally forgot. Will get some"],maybe:["Not sure, I'll check the freezer"]},
  {t:'yesno',q:"Did you remember to put the washing on?",yes:["Yep, it's on now","Yeah, did it this morning"],no:["No, sorry! Will do it when I'm back","Not yet"],maybe:["Think so, I'll check"]},
  {t:'yesno',q:"Has the parcel come yet?",yes:["Yeah, it's in the porch","Yep, came this afternoon"],no:["Not yet","No sign of it"],maybe:["Not sure, I'll look when I'm home"]},
@@ -190,7 +199,71 @@ const TH=[
  {t:'news',q:"Dog needs walking later",ok:["I'll take him","Okay, I'll do it"]},
  {t:'news',q:"Weather looks rubbish this weekend",ok:["Typical","Duvet day then"]}
 ];
-const GEN={yesno:{yes:["Yeah, done","Yep, all sorted"],no:["Not yet","No, sorry"],maybe:["Not sure, I'll check"],ok:["Will do"]},
+const MATES=[
+ {t:'yesno',q:"Did you watch the match last night?",yes:["Yeah, what a game","Yep, unreal second half"],no:["No, missed it. Any good?","Didn't get chance"],maybe:["Only caught the highlights"]},
+ {t:'yesno',q:"Have you sorted your fantasy team this week?",yes:["Yep, all done","Yeah, captained Haaland"],no:["Not yet, will do later","No, forgot again"],maybe:["Sort of, might change it"]},
+ {t:'yesno',q:"Are you still up for 5-a-side Thursday?",yes:["Yeah, I'm in","Course, count me in"],no:["Can't this week, sorry","Not this time mate"],maybe:["Probably, I'll confirm tomorrow"]},
+ {t:'yesno',q:"Did you get tickets for the Wales game?",yes:["Yeah, got two","Yep, all sorted"],no:["Not yet, sold out?","No, missed them"],maybe:["Trying, site keeps crashing"]},
+ {t:'yesno',q:"Have you got the new EA FC yet?",yes:["Yeah, getting battered online","Yep, got it Friday"],no:["Not yet, waiting for it to drop in price","No, still on the old one"],maybe:["Thinking about it"]},
+ {t:'request',q:"Can you book the pitch for next week?",yes:["Yep, will do","No problem, I'll sort it"],no:["Can't this week, can you?"],maybe:["I'll try tomorrow"]},
+ {t:'request',q:"Can you send me the fantasy league link?",yes:["Yep, sending now","Will do"],no:["Can't find it, ask Dai?"],maybe:["I'll dig it out later"]},
+ {t:'request',q:"Can you give me a lift to the game Saturday?",yes:["Yeah, no worries","Course, I'll pick you up"],no:["Can't Saturday, sorry mate"],maybe:["Should be fine, I'll confirm"]},
+ {t:'request',q:"Can you check if the pub's showing the match?",yes:["Yep, I'll ring them","Will do"],no:["No idea, can you?"],maybe:["I'll try"]},
+ {t:'time',q:"What time's kick off Saturday?",ok:["3 o'clock","Half 5 I think"],no:["Not sure, I'll check"],maybe:["Not sure, I'll check"]},
+ {t:'time',q:"What time are you heading to the pub?",ok:["About 7","Half 8 ish"],no:["Not sure I'm going yet"],maybe:["Not sure yet"]},
+ {t:'time',q:"When's the next golf day?",ok:["End of the month","Next Sunday I think"],no:["Not booked yet"],maybe:["Not sure, I'll ask"]},
+ {t:'where',q:"Where are we watching the game?",ok:["The Swan?","Mine if you want"],no:["No idea yet"],maybe:["Not sure, pub?"]},
+ {t:'where',q:"Where's 5-a-side this week?",ok:["Same place as usual","The leisure centre"],no:["No idea, ask the group"],maybe:["Think it's the usual"]},
+ {t:'choice',q:"Pub or yours for the match?",ok:["Pub","Mine, I've got beers in"],no:["Neither, I'm working"],maybe:["Don't mind"]},
+ {t:'choice',q:"Golf or darts Saturday?",ok:["Golf","Darts"],no:["Can't Saturday"],maybe:["Either, you pick"]},
+ {t:'choice',q:"Who've you got this weekend, City or Liverpool?",ok:["City all day","Liverpool"],no:["Not watching it"],maybe:["Draw"]},
+ {t:'news',q:"Just seen the team news, shocking",ok:["Tell me about it","Unbelievable"]},
+ {t:'news',q:"Pitch is booked for Thursday",ok:["Nice one","Sound, I'll be there"]},
+ {t:'news',q:"That ref was a joke last night",ok:["Shocking","Worst I've seen"]},
+ {t:'news',q:"Bought a new driver, can't wait to try it",ok:["Nice, which one?","We'll see on Sunday"]}
+];
+const WORK=[
+ {t:'yesno',q:"Have you seen the rota for next week?",yes:["Yeah, I'm on nights","Yep, it's up"],no:["Not yet, is it out?","No, haven't looked"],maybe:["Glanced at it"]},
+ {t:'yesno',q:"Have you put your overtime in?",yes:["Yep, done","Yeah, all in"],no:["Not yet, will do tonight","No, forgot"],maybe:["Think so, will check"]},
+ {t:'yesno',q:"Are you on nights next week?",yes:["Yep, all week","Yeah, unfortunately"],no:["No, days","Nope, off Monday"],maybe:["Think so, haven't checked"]},
+ {t:'yesno',q:"Did you finish your training modules?",yes:["Yep, all done","Yeah, finally"],no:["Not yet","No, still two left"],maybe:["Most of them"]},
+ {t:'request',q:"Can you cover my shift Friday?",yes:["Yeah, no problem","Go on then"],no:["Can't Friday, sorry"],maybe:["Possibly, let me check"]},
+ {t:'request',q:"Can you swap a shift with me next week?",yes:["Yeah, which one?","Should be fine"],no:["Can't next week, sorry"],maybe:["Maybe, which day?"]},
+ {t:'request',q:"Can you bring the spare torch in tonight?",yes:["Will do","Yep, no problem"],no:["Can't find it"],maybe:["If I remember!"]},
+ {t:'request',q:"Can you grab me a coffee on the way in?",yes:["Yep, usual?","Will do"],no:["Running late, sorry"],maybe:["If there's time"]},
+ {t:'time',q:"What time are you in tonight?",ok:["Usual time","Bit early, about half 9"],no:["Not in tonight"],maybe:["Not sure yet"]},
+ {t:'time',q:"When does the new rota start?",ok:["Next Monday","First of the month"],no:["No idea"],maybe:["Next week I think"]},
+ {t:'time',q:"What time's the meeting tomorrow?",ok:["10 I think","After break"],no:["Didn't know there was one"],maybe:["Not sure, check the email"]},
+ {t:'where',q:"Where did you leave the toolbox?",ok:["By the workshop door","In the cage"],no:["Haven't had it"],maybe:["Try the engineers' office"]},
+ {t:'where',q:"Where's the meeting tomorrow?",ok:["Training room","Upstairs"],no:["No idea"],maybe:["Training room I think"]},
+ {t:'choice',q:"Canteen or chippy for break?",ok:["Chippy","Canteen's fine"],no:["Brought my own"],maybe:["Don't mind"]},
+ {t:'choice',q:"Days or nights next month?",ok:["Nights","Days please"],no:["Neither if I can help it"],maybe:["Don't mind"]},
+ {t:'news',q:"Line's down again",ok:["Typical","Oh brilliant"]},
+ {t:'news',q:"New rota's out",ok:["Cheers","Any good?"]},
+ {t:'news',q:"Running late, in by 10",ok:["No worries","Okay, I'll let them know"]},
+ {t:'news',q:"Canteen's shut tonight",ok:["Great, thanks","I'll bring something"]}
+];
+const FAMILY=[
+ {t:'yesno',q:"Are you still coming for Sunday dinner?",yes:["Yes, wouldn't miss it","Yep, see you Sunday"],no:["Can't this week, sorry","Not this Sunday"],maybe:["Hopefully, I'll let you know"]},
+ {t:'yesno',q:"Did you get the photos I sent?",yes:["Yes, lovely","Yeah, brilliant"],no:["No, can you send again?","Not yet"],maybe:["Think so, I'll check"]},
+ {t:'yesno',q:"Have you booked your holiday yet?",yes:["Yes, all booked","Yep, finally"],no:["Not yet","No, still looking"],maybe:["Nearly"]},
+ {t:'yesno',q:"Have you heard from your brother?",yes:["Yes, spoke yesterday","Yep, he's fine"],no:["Not lately","No, have you?"],maybe:["Had a text"]},
+ {t:'request',q:"Can you have the kids Saturday afternoon?",yes:["Yes, of course","No problem"],no:["Can't Saturday, sorry"],maybe:["Probably, I'll check"]},
+ {t:'request',q:"Can you call me when you've got a minute?",yes:["Will do","Yes, I'll ring later"],no:["Can't today, tomorrow?"],maybe:["I'll try later"]},
+ {t:'request',q:"Can you bring the gazebo back sometime?",yes:["Yes, will do","No problem"],no:["Need it a bit longer"],maybe:["Next time I'm over"]},
+ {t:'time',q:"What time are you coming over Sunday?",ok:["About 1","Around 12"],no:["Not sure we can make it"],maybe:["Not sure yet"]},
+ {t:'time',q:"When are you back off holiday?",ok:["Saturday","Next week"],no:["Not sure yet"],maybe:["Not sure yet"]},
+ {t:'where',q:"Where are we meeting for lunch?",ok:["The usual place","The garden centre?"],no:["Not sure yet"],maybe:["Not sure yet"]},
+ {t:'where',q:"Where did you get that coat?",ok:["Next","Online"],no:["Can't remember"],maybe:["Think it was M&S"]},
+ {t:'choice',q:"Roast or a carvery Sunday?",ok:["Carvery","Roast at yours"],no:["Not fussed"],maybe:["Either"]},
+ {t:'choice',q:"Yours or ours at Christmas?",ok:["Ours this year","Yours"],no:["Not sure yet"],maybe:["Let's talk"]},
+ {t:'news',q:"Sent you the photos",ok:["Thanks, lovely","Got them, thanks"]},
+ {t:'news',q:"Weather's lovely here today",ok:["Jealous","Raining here"]},
+ {t:'news',q:"Just put the kettle on, pop round",ok:["On my way","Can't today, next time"]}
+];
+const PACKS={home:{label:'Partner / home',th:HOME},mates:{label:'Mates',th:MATES},work:{label:'Work',th:WORK},family:{label:'Family',th:FAMILY}};
+const TH=[...HOME,...MATES,...WORK,...FAMILY];
+const GEN={yesno:{yes:["Yeah","Yep"],no:["No","Not yet"],maybe:["Not sure, I'll check"],ok:["Will do"]},
  request:{yes:["Yeah, no problem","Will do"],no:["Can't today, sorry"],maybe:["I'll try"],ok:["Will do"]},
  time:{ok:["About 6 I think","Shouldn't be long"],no:["Not sure yet, I'll let you know"],maybe:["Not sure yet, I'll let you know"]},
  where:{ok:["Should be on the side","Try the kitchen drawer"],no:["No idea, sorry"],maybe:["Not sure, have a look in the car"]},
@@ -239,27 +312,42 @@ function renderKeys(){
     const info=document.createElement('div');const nm=document.createElement('div');nm.className='nm';nm.textContent=k.name;const pw=document.createElement('div');pw.className='pw';pw.textContent='•••••••••';info.append(nm,pw);
     const sh=document.createElement('button');sh.textContent='Show';sh.addEventListener('click',()=>{const on=sh.textContent==='Show';pw.textContent=on?k.pw:'•••••••••';sh.textContent=on?'Hide':'Show'});
     const del=document.createElement('button');del.textContent='Delete';del.addEventListener('click',()=>{if(del.dataset.arm){keys.splice(i,1);saveKeys();renderKeys()}else{del.dataset.arm=1;del.textContent='Tap again';del.classList.add('warn');setTimeout(()=>{delete del.dataset.arm;del.textContent='Delete';del.classList.remove('warn')},3000)}});
-    r.append(info,sh,del);L.append(r)});
+    r.append(info,sh,del);L.append(r);
+    const ex=document.createElement('div');ex.className='kx';
+    const ps=document.createElement('select');ps.setAttribute('aria-label','Decoy topics for '+k.name);
+    Object.entries(PACKS).forEach(([v,p])=>{const o=document.createElement('option');o.value=v;o.textContent='Topics: '+p.label;ps.append(o)});
+    ps.value=k.pack||'home';ps.addEventListener('change',()=>{k.pack=ps.value;saveKeys();if(!manual)suggest(true)});
+    const tb=document.createElement('button');tb.textContent=`Own lines (${(k.custom||[]).length})`;
+    const ta=document.createElement('textarea');ta.rows=4;ta.hidden=true;ta.placeholder='One per line, things you\'d really text '+k.name+', e.g.\nDid you see the Wales score?';ta.value=(k.custom||[]).join('\n');
+    ta.addEventListener('input',()=>{k.custom=ta.value.split('\n').map(x=>x.trim()).filter(Boolean);saveKeys();tb.textContent=`Own lines (${k.custom.length})`});
+    tb.addEventListener('click',()=>{ta.hidden=!ta.hidden;if(!ta.hidden)ta.focus()});
+    ex.append(ps,tb,ta);L.append(ex)});
   const s=$('#to');s.innerHTML='';keys.forEach((k,i)=>{const o=document.createElement('option');o.value=i;o.textContent=k.name;s.append(o)});
   $('#nokey').hidden=keys.length>0;s.hidden=!keys.length;
 }
 $('#gen').addEventListener('click',()=>{const w=[0,1,2,3].map(()=>WORDS[rnd(WORDS.length)]);$('#kPw').value=w.join('-')+'-'+(10+rnd(90))});
 $('#addKey').addEventListener('click',()=>{const name=$('#kName').value.trim(),pw=$('#kPw').value.trim();
   if(!name||pw.length<8){$('#kPw').placeholder='At least 8 characters';$('#kPw').focus();return}
-  keys.push({name,pw});saveKeys();$('#kName').value='';$('#kPw').value='';renderKeys();$('#to').value=keys.length-1;show('send')});
+  keys.push({name,pw,pack:$('#kPack').value,custom:[]});saveKeys();$('#kName').value='';$('#kPw').value='';renderKeys();$('#to').value=keys.length-1;show('send')});
 
 /* send */
 let lastDecoy=-1;
 let manual=false,replyCtx=null;
-function options(){const real=$('#real').value.trim();
+function curKey(){return keys[+$('#to').value||0]}
+function pool(){const k=curKey();const base=PACKS[(k&&k.pack)||'home'].th;
+ return base.concat(((k&&k.custom)||[]).map(q=>({t:kindOf(q),q,own:1})))}
+function options(){const real=$('#real').value.trim();const who=curKey()?curKey().name:'';const P=pool();
  if(replyCtx){const ak=answerOf(real);return{list:replyOptions(replyCtx,ak),why:real?`Fits as ${AL[ak]} to “${replyCtx}”`:`Fits as a reply to “${replyCtx}”`}}
- if(!real)return{list:TH.map(x=>x.q),why:'Write your real message and a matching decoy appears.'};
- const k=kindOf(real);return{list:TH.filter(x=>x.t===k).map(x=>x.q),why:`Matched: your message is ${KL[k]}, so the decoy is too.`}}
+ if(!real)return{list:P.map(x=>x.q),why:`Decoys picked for ${who||'them'}. Write your real message and one that matches appears.`};
+ const k=kindOf(real);let L=P.filter(x=>x.t===k);const mine=L.filter(x=>x.own).map(x=>x.q);
+ if(!L.length)return{list:P.map(x=>x.q),why:`Nothing for ${KL[k]} in ${who}'s topics, so here's one of theirs.`};
+ return{list:L.map(x=>x.q),prefer:mine,why:`For ${who}: your message is ${KL[k]}, so the decoy is too.`}}
 function suggest(force){const o=options(),cur=$('#decoy').value;
  if(!force&&o.list.includes(cur)){$('#decoyHint').textContent=o.why+' Tap ↻ for another, or type your own.';return}
- const pool=o.list.length>1?o.list.filter(x=>x!==cur):o.list;$('#decoy').value=pool[rnd(pool.length)];manual=false;
+ const own=(o.prefer||[]).filter(x=>x!==cur);const pool=!force&&own.length?own:(o.list.length>1?o.list.filter(x=>x!==cur):o.list);$('#decoy').value=pool[rnd(pool.length)];manual=false;
  $('#decoyHint').textContent=o.why+' Tap ↻ for another, or type your own.'}
 $('#shuffle').addEventListener('click',()=>suggest(true));
+$('#to').addEventListener('change',()=>{if(!manual)suggest(true)});
 $('#decoy').addEventListener('input',()=>{manual=true;$('#decoyHint').textContent='Using your own words. Tap ↻ to go back to a suggestion.'});
 let rt;$('#real').addEventListener('input',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(!manual)suggest(false)},300)});
 function setReply(ctx){replyCtx=ctx;$('#replyChip').hidden=!ctx;$('#replyTo').textContent=ctx||'';manual=false;suggest(true)}
@@ -284,6 +372,8 @@ $('#go').addEventListener('click',async()=>{
   $('#sms').href='sms:?body='+encodeURIComponent(finalText);
   $('#done').hidden=false;$('#bubbles').hidden=false;
   $('#bDecoy').textContent=visible(finalText);$('#bReal').textContent=real;
+  const sd=$('#saveDecoy'),dv=$('#decoy').value.trim();sd.hidden=!(manual&&!pool().some(x=>x.q===dv));
+  sd.textContent=`Save “${dv}” as a decoy for ${k.name}`;sd.onclick=()=>{k.custom=(k.custom||[]).concat(dv);saveKeys();renderKeys();$('#to').value=keys.indexOf(k);sd.hidden=true;$('#sendMsg').textContent='Saved. It\'ll come up for '+k.name+' from now on.'};
 });
 $('#tryit').addEventListener('click',()=>{$('#incoming').value=finalText;show('read');runDecode()});
 
