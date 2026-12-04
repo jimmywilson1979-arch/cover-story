@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cover Story</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#141416">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=Public+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm field kit, a hint of spy-film fun, never gimmicky
+   IDEA: a classified dossier folder with a red stamp
+   PICTURE: the working tool itself, plus two chat bubbles (what people see vs what you see)
+   COLOUR+TYPE: white / near-black, stamp red accent; Special Elite title, Public Sans body
+   LAYOUT: one calm column, tabs on top, stacked cards */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121214);--ink:light-dark(#141416,#ececef);--mute:light-dark(#5d5f66,#a2a4ab);--card:light-dark(#f3f3f5,#1d1d21);--line:light-dark(#dcdce1,#2e2e34);--red:#d8232f;--redsoft:light-dark(#fde8ea,#3a1518);--ok:light-dark(#0f6b45,#5fd3a0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Public Sans",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:640px;margin:0 auto;padding:20px max(4vw,16px) 48px}
+button,input,textarea,select{font:inherit;color:inherit}
+button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 16px;font-weight:600;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.primary{background:var(--red);border-color:var(--red);color:#fff}
+textarea,input,select{width:100%;font-size:16px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:12px}
+label{display:block;font-weight:600;margin:16px 0 6px}
+.hint{color:var(--mute);font-size:14px;margin:6px 0 0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+header{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+.stamp{flex:none;width:58px;height:58px;border:3px solid var(--red);border-radius:50%;display:grid;place-items:center;transform:rotate(-12deg);color:var(--red);font:13px/1 "Special Elite",monospace;text-align:center}
+h1{font:400 clamp(32px,8vw,44px)/1.05 "Special Elite",monospace;margin:0}
+header p{margin:2px 0 0;color:var(--mute);font-size:15px}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:var(--card);padding:5px;border-radius:12px;margin-bottom:18px}
+.tabs button{border:0;background:transparent}
+.tabs button[aria-selected=true]{background:var(--bg);box-shadow:0 1px 3px rgba(0,0,0,.15);color:var(--red)}
+</style>
+<header>
+  <div class="stamp" aria-hidden="true">TOP<br>SECRET</div>
+  <div><h1>Cover Story</h1><p>Say one thing. Mean another.</p></div>
+</header>
+<nav class="tabs" role="tablist">
+  <button role="tab" id="t-send" aria-selected="true" data-p="send">Send</button>
+  <button role="tab" id="t-read" aria-selected="false" data-p="read">Read</button>
+  <button role="tab" id="t-keys" aria-selected="false" data-p="keys">Keys</button>
+</nav>
+
+<style>
+.panel[hidden]{display:none}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row>*{flex:1 1 140px}
+.decoy{display:flex;gap:8px;align-items:stretch}
+.decoy input{flex:1}
+.decoy button{flex:none;width:52px;padding:0;font-size:20px}
+.bubbles{margin-top:22px;border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:12px}
+.bubbles h3{margin:0;font-size:13px;color:var(--mute);font-weight:600}
+.bub{max-width:88%;padding:10px 14px;border-radius:16px 16px 16px 4px;background:var(--card);overflow-wrap:anywhere}
+.bub.real{background:var(--redsoft);border:1px dashed var(--red)}
+.done{display:grid;gap:8px;margin-top:14px}
+.done a{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:10px;border:1px solid var(--line);text-decoration:none;color:inherit;font-weight:600}
+.toast{color:var(--ok);font-weight:600;min-height:1.5em;margin:10px 0 0}
+.warn{color:var(--red);font-weight:600}
+</style>
+<section class="panel" id="p-send" role="tabpanel">
+  <label for="to">Who's it for? (their key)</label>
+  <select id="to"></select>
+  <p class="hint" id="nokey" hidden>No keys yet. <a href="#" id="gokeys">Add one in Keys</a> first.</p>
+
+  <label for="real">Your real message</label>
+  <textarea id="real" rows="3" maxlength="600" placeholder="Did you buy Harry's Christmas present?"></textarea>
+
+  <label for="decoy">What everyone else will see</label>
+  <div class="decoy">
+    <input id="decoy" autocomplete="off">
+    <button id="shuffle" title="Suggest another" aria-label="Suggest another decoy">↻</button>
+  </div>
+  <p class="hint">Suggested for you. Tap ↻ for another, or type your own.</p>
+
+  <div class="row" style="margin-top:18px"><button class="primary" id="go">Encode &amp; copy</button></div>
+  <p class="toast" id="sendMsg" role="status"></p>
+
+  <div class="done" id="done" hidden>
+    <button class="primary" id="shareBtn" hidden>Share… (pick WhatsApp or Messages)</button>
+    <a id="wa" href="#" target="_blank" rel="noopener">Open WhatsApp to send</a>
+    <a id="sms" href="#">Open Messages to send</a>
+    <button id="tryit">Test it: decode on this phone</button>
+    <p class="hint">Messages app link not working? Just paste. It's already copied.</p>
+  </div>
+
+  <div class="bubbles" id="bubbles" hidden>
+    <h3>What anyone glancing at the phone sees</h3>
+    <div class="bub" id="bDecoy"></div>
+    <h3>What they see after decoding it in Cover Story</h3>
+    <div class="bub real" id="bReal"></div>
+  </div>
+</section>
+
+<section class="panel" id="p-read" role="tabpanel" hidden>
+  <label for="incoming">Paste the message you got</label>
+  <textarea id="incoming" rows="4" placeholder="Long-press the message in WhatsApp, Copy, then paste here"></textarea>
+  <div class="row" style="margin-top:12px"><button class="primary" id="pasteBtn" hidden>Paste &amp; decode</button><button id="decode">Decode</button><button id="clear">Clear</button></div>
+  <p class="hint">Quickest way: in WhatsApp, long-press the message, tap Share, and pick Cover Story.</p>
+  <div class="bubbles" id="readOut" hidden>
+    <h3 id="readHead">Real message</h3>
+    <div class="bub real" id="readMsg"></div>
+  </div>
+  <p class="toast" id="readStatus" role="status"></p>
+</section>
+
+<style>
+.key{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.key .nm{font-weight:700}
+.key .pw{color:var(--mute);font-size:14px;overflow-wrap:anywhere}
+.key>div{flex:1}
+.key button{flex:none;min-height:40px;padding:0 12px;font-size:14px}
+.empty{color:var(--mute);padding:14px 0}
+.box{background:var(--card);border-radius:14px;padding:4px 16px 16px;margin-top:20px}
+</style>
+<section class="panel" id="p-keys" role="tabpanel" hidden>
+  <div id="keyList"></div>
+  <div class="box">
+    <label for="kName">Person or group name</label>
+    <input id="kName" placeholder="Kelly" autocomplete="off">
+    <label for="kPw">Shared password</label>
+    <div class="decoy"><input id="kPw" autocomplete="off" placeholder="Tap ↻ for a strong one"><button id="gen" aria-label="Make a strong password">↻</button></div>
+    <div class="row" style="margin-top:14px"><button class="primary" id="addKey">Save key</button></div>
+    <p class="hint">Both of you save the same password under each other's name. Tell them face to face or read it out on a call. Never send it in the same chat as the messages.</p>
+  </div>
+  <p class="hint" style="margin-top:16px">Keys stay on this phone only. Nothing is ever sent to a server.</p>
+  <div class="box" id="installBox" hidden>
+    <label>Put Cover Story on your home screen</label>
+    <p class="hint" style="margin-top:0">Once it's installed, Cover Story shows up in WhatsApp's Share menu.</p>
+    <div class="row" style="margin-top:10px"><button class="primary" id="installBtn">Install app</button></div>
+  </div>
+</section>
+
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const Z=['‌','‍','⁢','⁣'],MARK='⁤';
+const te=new TextEncoder(),td=new TextDecoder();
+const DECOYS=["Have you bought steak for tea?","Can you grab milk on the way home?","Bins go out tonight, don't forget","Running about 10 mins late","Did you remember to put the washing on?","What time are you finishing today?","Fancy a takeaway tonight?","We're nearly out of bread","Can you pick up some bananas?","Shall I put the oven on?","Has the parcel come yet?","Don't forget it's PE tomorrow","Any chance you can do the school run?","Charge your phone, it was on 5%","Is the car low on diesel?","Weather looks rubbish this weekend","Do we need anything from Tesco?","Remember to move the washing to the dryer","What do you want for tea tomorrow?","The heating's been off all day","Did you lock the back door?","Can you ring your mum back?","Need loo roll","I'll be home about 6","Have you seen my charger?","Kettle's on when you're back","Can you defrost the chicken?","Dog needs walking later","Fancy a film tonight?","Did the dentist ring?","Picking up chips on the way, want any?","Shall we do roast on Sunday?","Put the bin bags out please","Have we got any batteries?","Traffic's bad, stuck at the lights","Can you check the post?","Don't forget your keys","Is there any cheese left?","Fill the dishwasher if you get a sec","Grab some onions if you're passing"];
+const WORDS=["otter","maple","copper","biscuit","harbour","tango","pebble","lantern","walrus","velvet","comet","thistle","rocket","juniper","marble","falcon","saddle","puffin","crumpet","glacier","ember","quill","nutmeg","badger","cobalt","willow","kipper","sparrow","meadow","orbit","pickle","granite"];
+let keys=[];try{keys=JSON.parse(localStorage.getItem('cs-keys')||'[]')}catch(e){keys=[]}
+const saveKeys=()=>{try{localStorage.setItem('cs-keys',JSON.stringify(keys))}catch(e){}};
+const rnd=n=>crypto.getRandomValues(new Uint32Array(1))[0]%n;
+
+async function derive(pw,salt){const b=await crypto.subtle.importKey('raw',te.encode(pw),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:150000,hash:'SHA-256'},b,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function seal(text,pw){const salt=crypto.getRandomValues(new Uint8Array(8)),iv=crypto.getRandomValues(new Uint8Array(12));const k=await derive(pw,salt);const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},k,te.encode(text)));const o=new Uint8Array(21+ct.length);o[0]=1;o.set(salt,1);o.set(iv,9);o.set(ct,21);return o}
+async function unseal(b,pw){const k=await derive(pw,b.slice(1,9));return td.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(9,21)},k,b.slice(21)))}
+function toInv(b){let s=MARK;for(const x of b)s+=Z[x>>6]+Z[(x>>4)&3]+Z[(x>>2)&3]+Z[x&3];return s+MARK}
+function fromInv(t){const i=t.indexOf(MARK),j=t.indexOf(MARK,i+1);if(i<0)return null;if(j<0)return 'broken';const d=[...t.slice(i+1,j)].map(c=>Z.indexOf(c)).filter(v=>v>=0);if(!d.length||d.length%4)return 'broken';const o=new Uint8Array(d.length/4);for(let n=0;n<o.length;n++)o[n]=d[4*n]<<6|d[4*n+1]<<4|d[4*n+2]<<2|d[4*n+3];return o[0]===1&&o.length>=38?o:'broken'}
+function hide(decoy,inv){const m=decoy.match(/^\S+/);return m?m[0]+inv+decoy.slice(m[0].length):inv+decoy}
+const visible=t=>t.replace(/[‌‍⁢⁣⁤]/g,'');
+
+/* tabs */
+function show(p){document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.p===p));document.querySelectorAll('.panel').forEach(s=>s.hidden=s.id!=='p-'+p)}
+document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>show(b.dataset.p)));
+$('#gokeys').addEventListener('click',e=>{e.preventDefault();show('keys');$('#kName').focus()});
+
+/* keys */
+function renderKeys(){
+  const L=$('#keyList');L.innerHTML='';
+  if(!keys.length){L.innerHTML='<p class="empty">No keys yet. Add one below. A key is just a name plus a password you share with that person.</p>'}
+  keys.forEach((k,i)=>{const r=document.createElement('div');r.className='key';
+    const info=document.createElement('div');const nm=document.createElement('div');nm.className='nm';nm.textContent=k.name;const pw=document.createElement('div');pw.className='pw';pw.textContent='•••••••••';info.append(nm,pw);
+    const sh=document.createElement('button');sh.textContent='Show';sh.addEventListener('click',()=>{const on=sh.textContent==='Show';pw.textContent=on?k.pw:'•••••••••';sh.textContent=on?'Hide':'Show'});
+    const del=document.createElement('button');del.textContent='Delete';del.addEventListener('click',()=>{if(del.dataset.arm){keys.splice(i,1);saveKeys();renderKeys()}else{del.dataset.arm=1;del.textContent='Tap again';del.classList.add('warn');setTimeout(()=>{delete del.dataset.arm;del.textContent='Delete';del.classList.remove('warn')},3000)}});
+    r.append(info,sh,del);L.append(r)});
+  const s=$('#to');s.innerHTML='';keys.forEach((k,i)=>{const o=document.createElement('option');o.value=i;o.textContent=k.name;s.append(o)});
+  $('#nokey').hidden=keys.length>0;s.hidden=!keys.length;
+}
+$('#gen').addEventListener('click',()=>{const w=[0,1,2,3].map(()=>WORDS[rnd(WORDS.length)]);$('#kPw').value=w.join('-')+'-'+(10+rnd(90))});
+$('#addKey').addEventListener('click',()=>{const name=$('#kName').value.trim(),pw=$('#kPw').value.trim();
+  if(!name||pw.length<8){$('#kPw').placeholder='At least 8 characters';$('#kPw').focus();return}
+  keys.push({name,pw});saveKeys();$('#kName').value='';$('#kPw').value='';renderKeys();$('#to').value=keys.length-1;show('send')});
+
+/* send */
+let lastDecoy=-1;
+function suggest(){let i;do{i=rnd(DECOYS.length)}while(i===lastDecoy);lastDecoy=i;$('#decoy').value=DECOYS[i]}
+$('#shuffle').addEventListener('click',suggest);
+let finalText='';
+async function copy(t){try{await navigator.clipboard.writeText(t);return true}catch(e){const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch(_){}a.remove();return ok}}
+$('#go').addEventListener('click',async()=>{
+  const m=$('#sendMsg');m.classList.remove('warn');
+  const real=$('#real').value.trim(),decoy=$('#decoy').value.trim();
+  if(!keys.length){show('keys');return}
+  if(!real){m.textContent='Type your real message first.';m.classList.add('warn');return}
+  if(!decoy){suggest()}
+  const k=keys[+$('#to').value||0];
+  m.textContent='Encrypting…';
+  const bytes=await seal(real,k.pw);
+  finalText=hide($('#decoy').value.trim(),toInv(bytes));
+  const ok=await copy(finalText);
+  m.textContent=ok?`Copied. Locked for ${k.name}. Now paste it into WhatsApp or a text.`:'Encoded. Copy failed, so use the buttons below.';
+  $('#wa').href='https://wa.me/?text='+encodeURIComponent(finalText);
+  $('#sms').href='sms:?body='+encodeURIComponent(finalText);
+  $('#done').hidden=false;$('#bubbles').hidden=false;
+  $('#bDecoy').textContent=visible(finalText);$('#bReal').textContent=real;
+});
+$('#tryit').addEventListener('click',()=>{$('#incoming').value=finalText;show('read');runDecode()});
+
+/* read */
+async function runDecode(){
+  const t=$('#incoming').value,st=$('#readStatus'),out=$('#readOut');out.hidden=true;st.classList.remove('warn');
+  if(!t.trim()){st.textContent='';return}
+  const b=fromInv(t);
+  if(b===null){st.textContent='No hidden message in this one. It really is just about tea.';return}
+  if(b==='broken'){st.textContent='Something was hidden here, but the app it came through damaged it. Try sending it another way.';st.classList.add('warn');return}
+  if(!keys.length){st.textContent='There\'s a hidden message, but you have no keys yet. Add one in Keys.';st.classList.add('warn');return}
+  st.textContent='Decoding…';
+  for(const k of keys){try{const msg=await unseal(b,k.pw);$('#readHead').textContent='Real message · opened with '+k.name+"'s key";$('#readMsg').textContent=msg;out.hidden=false;st.textContent='';return}catch(e){}}
+  st.textContent='There\'s a hidden message, but none of your keys open it.';st.classList.add('warn');
+}
+$('#decode').addEventListener('click',runDecode);
+let tm;$('#incoming').addEventListener('input',()=>{clearTimeout(tm);tm=setTimeout(runDecode,350)});
+$('#clear').addEventListener('click',()=>{$('#incoming').value='';runDecode()});
+
+/* share out (hosted version) */
+if(navigator.share){$('#shareBtn').hidden=false;$('#shareBtn').addEventListener('click',async()=>{try{await navigator.share({text:finalText})}catch(e){}})}
+
+/* paste in */
+if(navigator.clipboard&&navigator.clipboard.readText){$('#pasteBtn').hidden=false;$('#pasteBtn').addEventListener('click',async()=>{try{$('#incoming').value=await navigator.clipboard.readText();runDecode()}catch(e){$('#readStatus').textContent='Paste was blocked. Long-press the box and choose Paste instead.'}})}
+
+/* arrived from WhatsApp's Share menu */
+{const q=new URLSearchParams(location.search);const got=[q.get('title'),q.get('text'),q.get('url')].filter(Boolean).join(' ');
+ if(got){$('#incoming').value=got;show('read');history.replaceState(null,'',location.pathname)}}
+
+/* install + offline */
+let deferred=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('#installBox').hidden=false});
+$('#installBtn').addEventListener('click',async()=>{if(!deferred)return;deferred.prompt();try{await deferred.userChoice}catch(e){}deferred=null;$('#installBox').hidden=true});
+if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+
+renderKeys();suggest();
+if($('#incoming').value)runDecode();
+}
+</script>
+</body>
+</html>
